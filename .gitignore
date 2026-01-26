@@ -1,0 +1,53 @@
+﻿# ================================
+# RTC Project - Discord Clone
+# Rust (Axum) + Next.js
+# ================================
+
+# ---------- Rust / Backend ----------
+server/target/
+**/*.rs.bk
+*.pdb
+
+# ---------- Node / Frontend ----------
+client/node_modules/
+client/.next/
+client/out/
+client/.vercel
+client/build/
+*.tsbuildinfo
+.turbo
+
+# ---------- Environment ----------
+.env
+.env.*
+!.env.example
+
+# ---------- IDE ----------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ---------- Logs ----------
+logs/
+*.log
+npm-debug.log*
+
+# ---------- Database ----------
+*.db
+*.sqlite
+*.sqlite3
+
+# ---------- Testing ----------
+coverage/
+.nyc_output/
+
+# ---------- Misc ----------
+*.bak
+*.tmp
+*.temp
+.cache/
+dist/
