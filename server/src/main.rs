@@ -1,115 +1,35 @@
-﻿use axum::{
-    extract::{Path, State},
-    http::StatusCode,
+﻿//! RTC Server - Point d'entrée
+//! Responsable: Lucas (routes) + Équipe
+
+use axum::{
     routing::{get, post, delete, put},
-    Json, Router,
+    Router,
 };
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
-// === MODELS ===
+// Modules
+mod models;
+mod handlers;
+mod utils;
+mod auth;
+mod db;
+mod middleware;
+mod websocket;
 
-#[derive(Clone, Serialize, Deserialize)]
-struct Server {
-    id: Uuid,
-    name: String,
-    description: String,
-}
-
-#[derive(Deserialize)]
-struct CreateServerPayload {
-    name: String,
-    description: String,
-}
-
-#[derive(Deserialize)]
-struct UpdateServerPayload {
-    name: Option<String>,
-    description: Option<String>,
-}
+use models::{Server, Channel};
 
 // === STATE ===
 
-type SharedServers = Arc<Mutex<HashMap<Uuid, Server>>>;
+pub type SharedServers = Arc<Mutex<HashMap<Uuid, Server>>>;
+pub type SharedChannels = Arc<Mutex<HashMap<Uuid, Channel>>>;
 
 #[derive(Clone)]
-struct AppState {
-    servers: SharedServers,
-}
-
-// === HANDLERS ===
-
-async fn health() -> Json<serde_json::Value> {
-    Json(serde_json::json!({"status": "ok"}))
-}
-
-async fn create_server(
-    State(state): State<AppState>,
-    Json(payload): Json<CreateServerPayload>,
-) -> (StatusCode, Json<Server>) {
-    let server = Server {
-        id: Uuid::new_v4(),
-        name: payload.name,
-        description: payload.description,
-    };
-
-    let mut servers = state.servers.lock().await;
-    servers.insert(server.id, server.clone());
-
-    (StatusCode::CREATED, Json(server))
-}
-
-async fn list_servers(State(state): State<AppState>) -> Json<Vec<Server>> {
-    let servers = state.servers.lock().await;
-    let server_list: Vec<Server> = servers.values().cloned().collect();
-    Json(server_list)
-}
-
-async fn get_server(
-    State(state): State<AppState>,
-    Path(id): Path<Uuid>,
-) -> Result<Json<Server>, StatusCode> {
-    let servers = state.servers.lock().await;
-    servers
-        .get(&id)
-        .cloned()
-        .map(Json)
-        .ok_or(StatusCode::NOT_FOUND)
-}
-
-async fn update_server(
-    State(state): State<AppState>,
-    Path(id): Path<Uuid>,
-    Json(payload): Json<UpdateServerPayload>,
-) -> Result<Json<Server>, StatusCode> {
-    let mut servers = state.servers.lock().await;
-    
-    if let Some(server) = servers.get_mut(&id) {
-        if let Some(name) = payload.name {
-            server.name = name;
-        }
-        if let Some(description) = payload.description {
-            server.description = description;
-        }
-        Ok(Json(server.clone()))
-    } else {
-        Err(StatusCode::NOT_FOUND)
-    }
-}
-
-async fn delete_server(
-    State(state): State<AppState>,
-    Path(id): Path<Uuid>,
-) -> StatusCode {
-    let mut servers = state.servers.lock().await;
-    if servers.remove(&id).is_some() {
-        StatusCode::NO_CONTENT
-    } else {
-        StatusCode::NOT_FOUND
-    }
+pub struct AppState {
+    pub servers: SharedServers,
+    pub channels: SharedChannels,
 }
 
 // === MAIN ===
@@ -118,26 +38,51 @@ async fn delete_server(
 async fn main() {
     let state = AppState {
         servers: Arc::new(Mutex::new(HashMap::new())),
+        channels: Arc::new(Mutex::new(HashMap::new())),
     };
 
     let app = Router::new()
-        .route("/health", get(health))
-        .route("/servers", get(list_servers).post(create_server))
-        .route("/servers/{id}", get(get_server).put(update_server).delete(delete_server))
+        // Health
+        .route("/health", get(handlers::health))
+        
+        // Servers (Lucas)
+        .route("/servers", get(handlers::list_servers).post(handlers::create_server))
+        .route("/servers/{id}", get(handlers::get_server).put(handlers::update_server).delete(handlers::delete_server))
+        
+        // Channels (Lucas)
+        .route("/servers/{server_id}/channels", get(handlers::list_channels).post(handlers::create_channel))
+        .route("/channels/{id}", get(handlers::get_channel).put(handlers::update_channel).delete(handlers::delete_channel))
+        
+        // TODO: Auth routes (Zakary)
+        // .route("/auth/signup", post(auth::signup))
+        // .route("/auth/login", post(auth::login))
+        // .route("/me", get(auth::me))
+        
+        // TODO: WebSocket (Ladji)
+        // .route("/ws", get(websocket::handler))
+        
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")
         .await
         .unwrap();
 
-    println!("Server running on http://localhost:3000");
-    println!("Endpoints:");
-    println!("  GET    /health");
-    println!("  GET    /servers");
-    println!("  POST   /servers");
-    println!("  GET    /servers/:id");
-    println!("  PUT    /servers/:id");
-    println!("  DELETE /servers/:id");
+    println!(" Server running on http://localhost:3000");
+    println!("");
+    println!(" Endpoints disponibles:");
+    println!("   GET    /health");
+    println!("");
+    println!("   GET    /servers");
+    println!("   POST   /servers");
+    println!("   GET    /servers/:id");
+    println!("   PUT    /servers/:id");
+    println!("   DELETE /servers/:id");
+    println!("");
+    println!("   GET    /servers/:server_id/channels");
+    println!("   POST   /servers/:server_id/channels");
+    println!("   GET    /channels/:id");
+    println!("   PUT    /channels/:id");
+    println!("   DELETE /channels/:id");
     
     axum::serve(listener, app).await.unwrap();
 }
