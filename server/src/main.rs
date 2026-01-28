@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use uuid::Uuid;
+use sqlx::PgPool;
 
 // Modules
 mod models;
@@ -28,17 +29,31 @@ pub type SharedChannels = Arc<Mutex<HashMap<Uuid, Channel>>>;
 
 #[derive(Clone)]
 pub struct AppState {
+    // Stockage en mémoire (temporaire - API fonctionne)
     pub servers: SharedServers,
     pub channels: SharedChannels,
+    // Base de données PostgreSQL (prêt pour Zakary)
+    pub db: PgPool,
 }
 
 // === MAIN ===
 
 #[tokio::main]
 async fn main() {
+    // Charger les variables d'environnement depuis .env
+    dotenvy::dotenv().ok();
+
+    // Connexion à PostgreSQL
+    println!("🔄 Connecting to PostgreSQL...");
+    let pool = db::create_pool().await.expect("Failed to connect to database");
+    
+    // Tester la connexion
+    db::test_connection(&pool).await.expect("Database connection test failed");
+
     let state = AppState {
         servers: Arc::new(Mutex::new(HashMap::new())),
         channels: Arc::new(Mutex::new(HashMap::new())),
+        db: pool,
     };
 
     let app = Router::new()
@@ -53,36 +68,22 @@ async fn main() {
         .route("/servers/{server_id}/channels", get(handlers::list_channels).post(handlers::create_channel))
         .route("/channels/{id}", get(handlers::get_channel).put(handlers::update_channel).delete(handlers::delete_channel))
         
-        // TODO: Auth routes (Zakary)
-        // .route("/auth/signup", post(auth::signup))
-        // .route("/auth/login", post(auth::login))
-        // .route("/me", get(auth::me))
-        
-        // TODO: WebSocket (Ladji)
-        // .route("/ws", get(websocket::handler))
-        
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")
         .await
         .unwrap();
 
-    println!(" Server running on http://localhost:3000");
     println!("");
-    println!(" Endpoints disponibles:");
+    println!("🚀 Server running on http://localhost:3000");
+    println!("✅ PostgreSQL connected - ready for Zakary!");
+    println!("");
+    println!("📡 Endpoints disponibles:");
     println!("   GET    /health");
-    println!("");
-    println!("   GET    /servers");
-    println!("   POST   /servers");
-    println!("   GET    /servers/:id");
-    println!("   PUT    /servers/:id");
-    println!("   DELETE /servers/:id");
-    println!("");
-    println!("   GET    /servers/:server_id/channels");
-    println!("   POST   /servers/:server_id/channels");
-    println!("   GET    /channels/:id");
-    println!("   PUT    /channels/:id");
-    println!("   DELETE /channels/:id");
+    println!("   GET/POST /servers");
+    println!("   GET/PUT/DELETE /servers/:id");
+    println!("   GET/POST /servers/:server_id/channels");
+    println!("   GET/PUT/DELETE /channels/:id");
     
     axum::serve(listener, app).await.unwrap();
 }
