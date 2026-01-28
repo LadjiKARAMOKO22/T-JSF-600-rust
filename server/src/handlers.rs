@@ -157,3 +157,78 @@ pub async fn delete_channel(
         StatusCode::NOT_FOUND
     }
 }
+// === MEMBERS (Lucas) ===
+
+#[derive(serde::Deserialize)]
+pub struct JoinServerPayload {
+    pub user_id: Uuid,
+}
+
+pub async fn join_server(
+    State(state): State<AppState>,
+    Path(server_id): Path<Uuid>,
+    Json(payload): Json<JoinServerPayload>,
+) -> Result<(StatusCode, Json<ServerMember>), StatusCode> {
+    // Vérifier que le serveur existe
+    let servers = state.servers.lock().await;
+    if !servers.contains_key(&server_id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    drop(servers); // Libérer le lock
+
+    let mut members = state.members.lock().await;
+    
+    // Vérifier si déjà membre
+    let already_member = members.iter().any(|m| m.user_id == payload.user_id && m.server_id == server_id);
+    if already_member {
+        return Err(StatusCode::CONFLICT); // 409 - déjà membre
+    }
+
+    let member = ServerMember {
+        user_id: payload.user_id,
+        server_id,
+        role: "member".to_string(),
+    };
+
+    members.push(member.clone());
+
+    Ok((StatusCode::CREATED, Json(member)))
+}
+
+pub async fn leave_server(
+    State(state): State<AppState>,
+    Path(server_id): Path<Uuid>,
+    Json(payload): Json<JoinServerPayload>,
+) -> StatusCode {
+    let mut members = state.members.lock().await;
+    
+    let initial_len = members.len();
+    members.retain(|m| !(m.user_id == payload.user_id && m.server_id == server_id));
+    
+    if members.len() < initial_len {
+        StatusCode::NO_CONTENT // 204 - supprimé avec succès
+    } else {
+        StatusCode::NOT_FOUND // 404 - pas trouvé
+    }
+}
+
+pub async fn list_members(
+    State(state): State<AppState>,
+    Path(server_id): Path<Uuid>,
+) -> Result<Json<Vec<ServerMember>>, StatusCode> {
+    // Vérifier que le serveur existe
+    let servers = state.servers.lock().await;
+    if !servers.contains_key(&server_id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    drop(servers);
+
+    let members = state.members.lock().await;
+    let server_members: Vec<ServerMember> = members
+        .iter()
+        .filter(|m| m.server_id == server_id)
+        .cloned()
+        .collect();
+    
+    Ok(Json(server_members))
+}

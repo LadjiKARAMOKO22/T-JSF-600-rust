@@ -20,18 +20,20 @@ mod db;
 mod middleware;
 mod websocket;
 
-use models::{Server, Channel};
+use models::{Server, Channel, ServerMember};
 
 // === STATE ===
 
 pub type SharedServers = Arc<Mutex<HashMap<Uuid, Server>>>;
 pub type SharedChannels = Arc<Mutex<HashMap<Uuid, Channel>>>;
+pub type SharedMembers = Arc<Mutex<Vec<ServerMember>>>;
 
 #[derive(Clone)]
 pub struct AppState {
     // Stockage en mémoire (temporaire - API fonctionne)
     pub servers: SharedServers,
     pub channels: SharedChannels,
+    pub members: SharedMembers,
     // Base de données PostgreSQL (prêt pour Zakary)
     pub db: PgPool,
 }
@@ -53,6 +55,7 @@ async fn main() {
     let state = AppState {
         servers: Arc::new(Mutex::new(HashMap::new())),
         channels: Arc::new(Mutex::new(HashMap::new())),
+        members: Arc::new(Mutex::new(Vec::new())),
         db: pool,
     };
 
@@ -68,6 +71,11 @@ async fn main() {
         .route("/servers/{server_id}/channels", get(handlers::list_channels).post(handlers::create_channel))
         .route("/channels/{id}", get(handlers::get_channel).put(handlers::update_channel).delete(handlers::delete_channel))
         
+        // Members (Lucas) - NOUVEAU
+        .route("/servers/{server_id}/join", post(handlers::join_server))
+        .route("/servers/{server_id}/leave", delete(handlers::leave_server))
+        .route("/servers/{server_id}/members", get(handlers::list_members))
+        
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")
@@ -80,10 +88,16 @@ async fn main() {
     println!("");
     println!("📡 Endpoints disponibles:");
     println!("   GET    /health");
+    println!("");
     println!("   GET/POST /servers");
     println!("   GET/PUT/DELETE /servers/:id");
+    println!("");
     println!("   GET/POST /servers/:server_id/channels");
     println!("   GET/PUT/DELETE /channels/:id");
+    println!("");
+    println!("   POST   /servers/:server_id/join");
+    println!("   DELETE /servers/:server_id/leave");
+    println!("   GET    /servers/:server_id/members");
     
     axum::serve(listener, app).await.unwrap();
 }
