@@ -14,3 +14,8 @@ uuid = { version = "1", features = ["v4", "serde"] }
 sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "uuid", "chrono"] }
 dotenvy = "0.15"
 chrono = { version = "0.4", features = ["serde"] }
+argon2 = "0.5"
+password-hash = "0.5"
+rand_core = "0.6"
+jsonwebtoken = "9"
+thiserror = "1"
