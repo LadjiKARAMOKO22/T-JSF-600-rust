@@ -6,35 +6,40 @@
     response::IntoResponse,
 };
 use futures::{SinkExt, StreamExt};
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-};
+use tokio::sync::broadcast;
 use uuid::Uuid;
 
-/// Type partagé pour stocker les connexions WebSocket actives
-pub type WsConnections = Arc<Mutex<HashMap<Uuid, WebSocket>>>;
+/// Bus de diffusion des messages temps réel
+pub type MessageBus = broadcast::Sender<String>;
 
 /// Handler appelé lors de la connexion à /ws
 pub async fn ws_handler(
     ws: WebSocketUpgrade,
-    Extension(connections): Extension<WsConnections>,
+    Extension(bus): Extension<MessageBus>,
 ) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_socket(socket, connections))
+   let rx = bus.subscribe();
+    ws.on_upgrade(move |socket| handle_socket(socket, rx))
 }
 
 /// Gestion de la connexion WebSocket
-async fn handle_socket(mut socket: WebSocket, _connections: WsConnections) {
-    
-    // Pour l’instant, user_id est simulé
-    // L’authentification est déjà gérée ailleurs
-     let _user_id = Uuid::new_v4();
+async fn handle_socket(
+    socket: WebSocket,
+    mut rx: broadcast::Receiver<String>,
+) {
+    // Séparation du socket en lecture / écriture
+    let (mut sender, mut receiver) = socket.split();
 
+    // Tâche d’envoi des new_message vers le client
+    let send_task = tokio::spawn(async move {
+        while let Ok(msg) = rx.recv().await {
+            if sender.send(Message::Text(msg.into())).await.is_err() {
+                break;
+            }
+        }
+    });
 
-    // Boucle de réception (on ne traite encore aucun message)
-    while let Some(Ok(_msg)) = socket.next().await {
-        // Rien à faire pour l’instant
-    }
+    // Boucle de réception (garde la connexion ouverte)
+    while let Some(Ok(_)) = receiver.next().await {}
 
-   // Déconnexion automatique quand la boucle se termine
+    send_task.abort();
 }
