@@ -10,6 +10,11 @@ use std::sync::Arc;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
+// ladji(websocket)
+use crate::websocket::{ws_handler, MessageBus};
+use tokio::sync::broadcast;
+//
+
 // Modules
 mod models;
 mod handlers;
@@ -30,17 +35,25 @@ pub type SharedChannels = Arc<Mutex<HashMap<Uuid, Channel>>>;
 pub struct AppState {
     pub servers: SharedServers,
     pub channels: SharedChannels,
+    pub bus: broadcast::Sender<String>,
 }
 
 // === MAIN ===
 
 #[tokio::main]
 async fn main() {
+
+    //ladji
+    let (bus, _) = broadcast::channel::<String>(100);
+    //
+
     let state = AppState {
         servers: Arc::new(Mutex::new(HashMap::new())),
         channels: Arc::new(Mutex::new(HashMap::new())),
+        bus,
     };
 
+    
     let app = Router::new()
         // Health
         .route("/health", get(handlers::health))
@@ -58,12 +71,15 @@ async fn main() {
         // .route("/auth/login", post(auth::login))
         // .route("/me", get(auth::me))
         
-        // TODO: WebSocket (Ladji)
-        // .route("/ws", get(websocket::handler))
-        
+    
+    // WebSocket .route("/ws", get(websocket::handler))(Ladji)
+    .route("/ws", get(ws_handler))
+   
+
+        // State global
         .with_state(state);
 
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")
+        let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")
         .await
         .unwrap();
 

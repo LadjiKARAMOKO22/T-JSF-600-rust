@@ -1,13 +1,12 @@
 ﻿use axum::{
-    extract::{
-        ws::{Message, WebSocket, WebSocketUpgrade},
-        Extension,
-    },
+     extract::ws::{Message, WebSocket, WebSocketUpgrade},
     response::IntoResponse,
-};
+    }; 
+
 use futures::{SinkExt, StreamExt};
 use tokio::sync::broadcast;
-use uuid::Uuid;
+use axum::extract::State;
+use crate::AppState;
 
 /// Bus de diffusion des messages temps réel
 pub type MessageBus = broadcast::Sender<String>;
@@ -15,17 +14,23 @@ pub type MessageBus = broadcast::Sender<String>;
 /// Handler appelé lors de la connexion à /ws
 pub async fn ws_handler(
     ws: WebSocketUpgrade,
-    Extension(bus): Extension<MessageBus>,
+    State(state): State<AppState>,
 ) -> impl IntoResponse {
-   let rx = bus.subscribe();
-    ws.on_upgrade(move |socket| handle_socket(socket, rx))
+   let rx = state.bus.subscribe();
+    ws.on_upgrade(move |socket| handle_socket(
+        socket, 
+        rx,
+        state.bus.clone()))
+
 }
 
 /// Gestion de la connexion WebSocket
-async fn handle_socket(
+ async fn handle_socket(
     socket: WebSocket,
     mut rx: broadcast::Receiver<String>,
-) {
+    bus: MessageBus,
+)
+{
     // Séparation du socket en lecture / écriture
     let (mut sender, mut receiver) = socket.split();
 
@@ -39,7 +44,22 @@ async fn handle_socket(
     });
 
     // Boucle de réception (garde la connexion ouverte)
-    while let Some(Ok(_)) = receiver.next().await {}
+   use serde_json::Value;
 
-    send_task.abort();
+while let Some(Ok(msg)) = receiver.next().await {
+    if let Message::Text(text) = msg {
+
+        // On tente de parser le JSON
+        if let Ok(json) = serde_json::from_str::<Value>(&text) {
+
+            // Si c’est un event user_typing
+            if json["type"] == "user_typing" {
+
+                // Rediffusion aux autres clients
+                let _ = bus.send(text.to_string());
+            }
+        }
+    }
+}
+
 }
