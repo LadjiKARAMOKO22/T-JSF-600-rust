@@ -7,6 +7,8 @@ use futures::{SinkExt, StreamExt};
 use tokio::sync::broadcast;
 use axum::extract::State;
 use crate::AppState;
+use serde_json::{Value, json};// Boucle de réception (garde la connexion ouverte)
+
 
 /// Bus de diffusion des messages temps réel
 pub type MessageBus = broadcast::Sender<String>;
@@ -29,12 +31,27 @@ pub async fn ws_handler(
     socket: WebSocket,
     mut rx: broadcast::Receiver<String>,
     bus: MessageBus,
-)
-{
+){
+
     // Séparation du socket en lecture / écriture
     let (mut sender, mut receiver) = socket.split();
 
-    // Tâche d’envoi des new_message vers le client
+    // user_id temporaire (envoyé automatiquement par le serveur)
+    let user_id = "ladji";
+
+    // USER ONLINE (envoyé automatiquement par le serveur)
+    let user_online = json!({
+        "type": "user_online",
+        "data": {
+            "user_id": user_id
+        }
+    });
+
+    let _ = bus.send(user_online.to_string());
+
+
+
+    // Tâche d’envoi des new_message broadcast vers le client
     let send_task = tokio::spawn(async move {
         while let Ok(msg) = rx.recv().await {
             if sender.send(Message::Text(msg.into())).await.is_err() {
@@ -43,13 +60,12 @@ pub async fn ws_handler(
         }
     });
 
-    // Boucle de réception (garde la connexion ouverte)
-   use serde_json::Value;
+    
 
 while let Some(Ok(msg)) = receiver.next().await {
     if let Message::Text(text) = msg {
 
-        // On tente de parser le JSON
+        // On tente de passer le JSON
         if let Ok(json) = serde_json::from_str::<Value>(&text) {
 
             // Si c’est un event user_typing
@@ -58,8 +74,20 @@ while let Some(Ok(msg)) = receiver.next().await {
                 // Rediffusion aux autres clients
                 let _ = bus.send(text.to_string());
             }
+            
         }
     }
 }
+    send_task.abort();
+
+    // USER OFFLINE (envoyé automatiquement par le serveur)
+    let user_offline = json!({
+        "type": "user_offline",
+        "data": {
+            "user_id": user_id
+        }
+    });
+
+    let _ = bus.send(user_offline.to_string());
 
 }
