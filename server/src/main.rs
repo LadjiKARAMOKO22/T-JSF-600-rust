@@ -69,11 +69,22 @@ async fn main() {
         
         // Servers (Lucas)
         .route("/servers", get(handlers::list_servers).post(handlers::create_server))
-        .route("/servers/{id}", get(handlers::get_server).put(handlers::update_server).delete(handlers::delete_server))
+        .route("/servers/{id}", get(handlers::get_server)
+            .put(handlers::update_server)
+            .delete(handlers::delete_server))
         
         // Channels (Lucas)
         .route("/servers/{server_id}/channels", get(handlers::list_channels).post(handlers::create_channel))
-        .route("/channels/{id}", get(handlers::get_channel).put(handlers::update_channel).delete(handlers::delete_channel))
+        .route("/channels/{id}", get(handlers::get_channel)
+            .put(handlers::update_channel)
+            .delete(handlers::delete_channel))
+            
+
+        // Messages (Mongo)
+        .route("/channels/{channel_id}/messages",
+        get(handlers::list_messages),
+        )   
+
         
         // TODO: Auth routes (Zakary)
         // .route("/auth/signup", post(auth::signup))
@@ -81,9 +92,11 @@ async fn main() {
         // .route("/me", get(auth::me))
         
     
-    // WebSocket .route("/ws", get(websocket::handler))(Ladji)
-    .route("/ws", get(ws_handler))
-   
+        // WebSocket .route("/ws", get(websocket::handler))(Ladji)
+        .route("/ws", get(ws_handler))
+
+        
+ 
 
         // State global
         .with_state(state);

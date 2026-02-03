@@ -7,6 +7,8 @@ use axum::{
     Json,
 };
 use uuid::Uuid;
+use crate::db::messages::get_messages_by_channel;
+use crate::models::message::Message;
 
 use crate::models::*;
 use crate::AppState;
@@ -157,3 +159,18 @@ pub async fn delete_channel(
         StatusCode::NOT_FOUND
     }
 }
+
+// === MESSAGES ===
+
+pub async fn list_messages(
+    State(state): State<AppState>,
+    Path(channel_id): Path<String>,
+) -> Json<Vec<Message>> {
+    let messages = get_messages_by_channel(
+        &state.messages,
+        channel_id,
+    ).await;
+
+    Json(messages)
+}
+
