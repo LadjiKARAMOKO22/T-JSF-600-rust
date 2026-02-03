@@ -1,7 +1,4 @@
-﻿//! RTC Server - Point d'entrée
-//! Responsable: Lucas (routes) + Équipe
-
-use axum::{
+﻿use axum::{
     routing::get,
     Router,
 };
@@ -79,24 +76,16 @@ async fn main() {
             .put(handlers::update_channel)
             .delete(handlers::delete_channel))
             
-
-        // Messages (Mongo)
-        .route("/channels/{channel_id}/messages",
-        get(handlers::list_messages),
-        )   
-
         
-        // TODO: Auth routes (Zakary)
-        // .route("/auth/signup", post(auth::signup))
-        // .route("/auth/login", post(auth::login))
-        // .route("/me", get(auth::me))
+        // Messages (Mongo)
+            .route("/channels/{channel_id}/messages",
+    get(handlers::list_messages)
+            .post(handlers::create_message_http),
+            )
         
     
         // WebSocket .route("/ws", get(websocket::handler))(Ladji)
         .route("/ws", get(ws_handler))
-
-        
- 
 
         // State global
         .with_state(state);
