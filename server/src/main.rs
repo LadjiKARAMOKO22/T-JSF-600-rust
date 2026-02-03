@@ -2,18 +2,22 @@
 //! Responsable: Lucas (routes) + Équipe
 
 use axum::{
-    routing::{get, post, delete, put},
+    routing::get,
     Router,
 };
+
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
 // ladji(websocket)
-use crate::websocket::{ws_handler, MessageBus};
 use tokio::sync::broadcast;
-//
+use mongodb::Collection;
+
+use crate::models::{Server, Channel, Message};
+use crate::db::mongo::init_mongo;
+use crate::websocket::ws_handler;
 
 // Modules
 mod models;
@@ -24,7 +28,7 @@ mod db;
 mod middleware;
 mod websocket;
 
-use models::{Server, Channel};
+
 
 // === STATE ===
 
@@ -36,21 +40,26 @@ pub struct AppState {
     pub servers: SharedServers,
     pub channels: SharedChannels,
     pub bus: broadcast::Sender<String>,
+    pub messages: Collection<Message>,
 }
 
 // === MAIN ===
 
 #[tokio::main]
 async fn main() {
+    
+    // MongoDB (ladji)
+    let messages_collection = init_mongo().await;
 
-    //ladji
+    // WebSocket bus
     let (bus, _) = broadcast::channel::<String>(100);
-    //
+    
 
     let state = AppState {
         servers: Arc::new(Mutex::new(HashMap::new())),
         channels: Arc::new(Mutex::new(HashMap::new())),
         bus,
+        messages: messages_collection,
     };
 
     
