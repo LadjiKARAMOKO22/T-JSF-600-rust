@@ -1,19 +1,20 @@
-﻿//! RTC Server - Point d'entrée
-//! Responsable: Lucas (routes) + Équipe
-
-use axum::{
-    routing::{get, post, delete, put},
+﻿use axum::{
+    routing::get,
     Router,
 };
+
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
 // ladji(websocket)
-use crate::websocket::{ws_handler, MessageBus};
 use tokio::sync::broadcast;
-//
+use mongodb::Collection;
+
+use crate::models::{Server, Channel, Message};
+use crate::db::mongo::init_mongo;
+use crate::websocket::ws_handler;
 
 // Modules
 mod models;
@@ -24,7 +25,7 @@ mod db;
 mod middleware;
 mod websocket;
 
-use models::{Server, Channel};
+
 
 // === STATE ===
 
@@ -36,21 +37,26 @@ pub struct AppState {
     pub servers: SharedServers,
     pub channels: SharedChannels,
     pub bus: broadcast::Sender<String>,
+    pub messages: Collection<Message>,
 }
 
 // === MAIN ===
 
 #[tokio::main]
 async fn main() {
+    
+    // MongoDB (ladji)
+    let messages_collection = init_mongo().await;
 
-    //ladji
+    // WebSocket bus
     let (bus, _) = broadcast::channel::<String>(100);
-    //
+    
 
     let state = AppState {
         servers: Arc::new(Mutex::new(HashMap::new())),
         channels: Arc::new(Mutex::new(HashMap::new())),
         bus,
+        messages: messages_collection,
     };
 
     
@@ -60,21 +66,26 @@ async fn main() {
         
         // Servers (Lucas)
         .route("/servers", get(handlers::list_servers).post(handlers::create_server))
-        .route("/servers/{id}", get(handlers::get_server).put(handlers::update_server).delete(handlers::delete_server))
+        .route("/servers/{id}", get(handlers::get_server)
+            .put(handlers::update_server)
+            .delete(handlers::delete_server))
         
         // Channels (Lucas)
         .route("/servers/{server_id}/channels", get(handlers::list_channels).post(handlers::create_channel))
-        .route("/channels/{id}", get(handlers::get_channel).put(handlers::update_channel).delete(handlers::delete_channel))
+        .route("/channels/{id}", get(handlers::get_channel)
+            .put(handlers::update_channel)
+            .delete(handlers::delete_channel))
+            
         
-        // TODO: Auth routes (Zakary)
-        // .route("/auth/signup", post(auth::signup))
-        // .route("/auth/login", post(auth::login))
-        // .route("/me", get(auth::me))
+        // Messages (Mongo)
+            .route("/channels/{channel_id}/messages",
+    get(handlers::list_messages)
+            .post(handlers::create_message_http),
+            )
         
     
-    // WebSocket .route("/ws", get(websocket::handler))(Ladji)
-    .route("/ws", get(ws_handler))
-   
+        // WebSocket .route("/ws", get(websocket::handler))(Ladji)
+        .route("/ws", get(ws_handler))
 
         // State global
         .with_state(state);

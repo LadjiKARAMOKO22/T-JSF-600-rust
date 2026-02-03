@@ -7,7 +7,10 @@ use axum::{
     Json,
 };
 use uuid::Uuid;
-
+use crate::db::messages::get_messages_by_channel;
+use crate::models::message::Message;
+use crate::models::message::CreateMessagePayload;
+use crate::db::messages::create_message;
 use crate::models::*;
 use crate::AppState;
 
@@ -157,3 +160,34 @@ pub async fn delete_channel(
         StatusCode::NOT_FOUND
     }
 }
+
+// === MESSAGES ===
+
+pub async fn list_messages(
+    State(state): State<AppState>,
+    Path(channel_id): Path<String>,
+) -> Json<Vec<Message>> {
+    let messages = get_messages_by_channel(
+        &state.messages,
+        channel_id,
+    ).await;
+
+    Json(messages)
+}
+
+pub async fn create_message_http(
+    State(state): State<AppState>,
+    Path(channel_id): Path<String>,
+    Json(payload): Json<CreateMessagePayload>,
+) -> StatusCode {
+    create_message(
+        &state.messages,
+        channel_id,
+        payload.user_id,
+        payload.content,
+    )
+    .await;
+
+    StatusCode::CREATED
+}
+
