@@ -26,10 +26,10 @@ mod db;
 mod middleware;
 mod websocket;
 
- HEAD
+ 
 use models::{Server, Channel, ServerMember};
 
- origin/feature/websocket
+
 
 // === STATE ===
 
@@ -42,31 +42,25 @@ pub struct AppState {
     // Stockage en mémoire (temporaire - API fonctionne)
     pub servers: SharedServers,
     pub channels: SharedChannels,
- HEAD
+ 
     pub members: SharedMembers,
     // Base de données PostgreSQL (prêt pour Zakary)
     pub db: PgPool,
 
     pub bus: broadcast::Sender<String>,
     pub messages: Collection<Message>,
- origin/feature/websocket
+ 
 }
 
 // === MAIN ===
 
 #[tokio::main]
 async fn main() {
- HEAD
+ 
     // Charger les variables d'environnement depuis .env
     dotenvy::dotenv().ok();
 
-    // Connexion à PostgreSQL
-    println!("🔄 Connecting to PostgreSQL...");
-    let pool = db::create_pool().await.expect("Failed to connect to database");
     
-    // Tester la connexion
-    db::test_connection(&pool).await.expect("Database connection test failed");
-
     
     // MongoDB (ladji)
     let messages_collection = init_mongo().await;
@@ -74,17 +68,16 @@ async fn main() {
     // WebSocket bus
     let (bus, _) = broadcast::channel::<String>(100);
     
- origin/feature/websocket
+ 
 
     let state = AppState {
         servers: Arc::new(Mutex::new(HashMap::new())),
         channels: Arc::new(Mutex::new(HashMap::new())),
- HEAD
+
         members: Arc::new(Mutex::new(Vec::new())),
         db: pool,
         bus,
         messages: messages_collection,
-origin/feature/websocket
     };
 
     
@@ -100,7 +93,7 @@ origin/feature/websocket
         
         // Channels (Ladji)
         .route("/servers/{server_id}/channels", get(handlers::list_channels).post(handlers::create_channel))
- HEAD
+ 
         .route("/channels/{id}", get(handlers::get_channel).put(handlers::update_channel).delete(handlers::delete_channel))
         
         // Members (Lucas) - NOUVEAU
@@ -121,7 +114,7 @@ origin/feature/websocket
     get(handlers::list_messages)
             .post(handlers::create_message_http),
             )
-origin/feature/websocket
+
         
     
         // WebSocket .route("/ws", get(websocket::handler))(Ladji)
@@ -153,3 +146,4 @@ origin/feature/websocket
     
     axum::serve(listener, app).await.unwrap();
 }
+
