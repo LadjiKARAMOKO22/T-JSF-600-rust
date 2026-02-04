@@ -64,19 +64,23 @@ async fn main() {
         // Health
         .route("/health", get(handlers::health))
         
-        // Servers (Lucas)
+        // Servers (Ladji)
         .route("/servers", get(handlers::list_servers).post(handlers::create_server))
         .route("/servers/{id}", get(handlers::get_server)
             .put(handlers::update_server)
             .delete(handlers::delete_server))
         
-        // Channels (Lucas)
+        // Channels (Ladji)
         .route("/servers/{server_id}/channels", get(handlers::list_channels).post(handlers::create_channel))
         .route("/channels/{id}", get(handlers::get_channel)
             .put(handlers::update_channel)
             .delete(handlers::delete_channel))
+
+        .route( "/messages/{message_id}",
+        axum::routing::delete(handlers::delete_message_http),
+        )
+    
             
-        
         // Messages (Mongo)
             .route("/channels/{channel_id}/messages",
     get(handlers::list_messages)
