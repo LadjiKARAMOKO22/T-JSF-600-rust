@@ -7,7 +7,12 @@ use axum::{
     Json,
 };
 use uuid::Uuid;
-
+use crate::db::messages::get_messages_by_channel;
+use crate::models::message::Message;
+use crate::models::message::CreateMessagePayload;
+use crate::db::messages::create_message;
+use mongodb::bson::oid::ObjectId;
+use crate::db::messages::delete_message;
 use crate::models::*;
 use crate::AppState;
 
@@ -157,6 +162,7 @@ pub async fn delete_channel(
         StatusCode::NOT_FOUND
     }
 }
+ HEAD
 // === MEMBERS (Lucas) ===
 
 #[derive(serde::Deserialize)]
@@ -232,3 +238,49 @@ pub async fn list_members(
     
     Ok(Json(server_members))
 }
+
+
+// === MESSAGES ===
+
+pub async fn list_messages(
+    State(state): State<AppState>,
+    Path(channel_id): Path<String>,
+) -> Json<Vec<Message>> {
+    let messages = get_messages_by_channel(
+        &state.messages,
+        channel_id,
+    ).await;
+
+    Json(messages)
+}
+
+pub async fn create_message_http(
+    State(state): State<AppState>,
+    Path(channel_id): Path<String>,
+    Json(payload): Json<CreateMessagePayload>,
+) -> StatusCode {
+    create_message(
+        &state.messages,
+        channel_id,
+        payload.user_id,
+        payload.content,
+    )
+    .await;
+
+    StatusCode::CREATED
+}
+
+pub async fn delete_message_http(
+    State(state): State<AppState>,
+    Path(message_id): Path<String>,
+) -> StatusCode {
+    let object_id = match ObjectId::parse_str(&message_id) {
+        Ok(id) => id,
+        Err(_) => return StatusCode::BAD_REQUEST,
+    };
+
+    delete_message(&state.messages, object_id).await;
+
+    StatusCode::NO_CONTENT
+}
+origin/feature/websocket
