@@ -2,44 +2,46 @@
 //! Responsable: Zakary
 
 use sqlx::postgres::PgPoolOptions;
-use sqlx::PgPool;
+use sqlx::{PgPool, Row};
 use std::env;
 
-/// Crée un pool de connexions PostgreSQL à partir de DATABASE_URL
+/// Crée une connexion pool à PostgreSQL
 pub async fn create_pool() -> Result<PgPool, sqlx::Error> {
-    let database_url = env::var("DATABASE_URL").expect("❌ DATABASE_URL must be set in .env");
+    let database_url = env::var("DATABASE_URL")
+        .expect("DATABASE_URL must be set in .env file");
 
     let pool = PgPoolOptions::new()
         .max_connections(10)
         .connect(&database_url)
         .await?;
 
+    println!("✅ Connected to PostgreSQL!");
     Ok(pool)
 }
 
-/// Vérifie que la connexion fonctionne (SELECT 1)
+/// Test la connexion à la base de données
 pub async fn test_connection(pool: &PgPool) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT 1").execute(pool).await?;
-    println!("✅ PostgreSQL connection OK");
+    println!("✅ Database connection test passed!");
     Ok(())
 }
 
-/// Vérifie que la table `users` existe dans le schéma public
+/// Vérifie que le schema contient les tables attendues
 pub async fn assert_schema(pool: &PgPool) -> Result<(), sqlx::Error> {
-    let row: Option<(i32,)> = sqlx::query_as(
-        "SELECT 1 FROM information_schema.tables \
-         WHERE table_schema = 'public' AND table_name = 'users'",
-    )
-    .fetch_optional(pool)
-    .await?;
+    let row = sqlx::query("SELECT current_database() db, current_schema() schema, current_user usr")
+        .fetch_one(pool)
+        .await?;
 
-    if row.is_none() {
-        return Err(sqlx::Error::Configuration(
-            "Table 'public.users' not found – run: psql -d rtc_discord -f migrations/001_users.sql"
-                .into(),
-        ));
-    }
+    let db: String = row.get("db");
+    let schema: String = row.get("schema");
+    let usr: String = row.get("usr");
 
-    println!("✅ Schema OK (public.users found)");
+    println!("🧠 Connected as user={usr}, db={db}, schema={schema}");
+
+    sqlx::query("SELECT 1 FROM public.users LIMIT 1")
+        .fetch_optional(pool)
+        .await?;
+
+    println!("✅ Schema OK: public.users exists");
     Ok(())
 }
