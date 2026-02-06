@@ -55,29 +55,20 @@ pub async fn ws_handler(
     };
 
     // Récupérer le username
-    let username = sqlx::query_scalar::<_, String>(
-        "SELECT username FROM users WHERE id = $1",
-    )
-    .bind(user_id)
-    .fetch_optional(&state.db)
-    .await
-    .ok()
-    .flatten()
-    .unwrap_or_else(|| "Unknown".to_string());
+    let username = sqlx::query_scalar::<_, String>("SELECT username FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "Unknown".to_string());
 
-    ws.on_upgrade(move |socket| {
-        handle_socket(socket, state, user_id.to_string(), username)
-    })
-    .into_response()
+    ws.on_upgrade(move |socket| handle_socket(socket, state, user_id.to_string(), username))
+        .into_response()
 }
 
 /// Gère une connexion WebSocket individuelle
-async fn handle_socket(
-    socket: WebSocket,
-    state: AppState,
-    user_id: String,
-    username: String,
-) {
+async fn handle_socket(socket: WebSocket, state: AppState, user_id: String, username: String) {
     let (mut sender, mut receiver) = socket.split();
     let mut rx = state.bus.subscribe();
 
@@ -105,7 +96,9 @@ async fn handle_socket(
         "type": "online_users",
         "data": online_list
     });
-    let _ = sender.send(WsMessage::Text(list_event.to_string().into())).await;
+    let _ = sender
+        .send(WsMessage::Text(list_event.to_string().into()))
+        .await;
 
     let bus = state.bus.clone();
     let user_id_clone = user_id.clone();

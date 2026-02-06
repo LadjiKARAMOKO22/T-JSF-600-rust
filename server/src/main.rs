@@ -45,8 +45,12 @@ async fn main() {
     dotenvy::dotenv().ok();
 
     // Connexions aux bases de données
-    let pool = db::create_pool().await.expect("❌ Failed to connect to PostgreSQL");
-    db::test_connection(&pool).await.expect("❌ PostgreSQL test failed");
+    let pool = db::create_pool()
+        .await
+        .expect("❌ Failed to connect to PostgreSQL");
+    db::test_connection(&pool)
+        .await
+        .expect("❌ PostgreSQL test failed");
 
     // Exécuter la migration (statement par statement)
     let migration_sql = include_str!("../migrations/001_users.sql");
@@ -102,21 +106,36 @@ async fn main() {
         .route("/servers/{id}/leave", delete(handlers::leave_server))
         // Members
         .route("/servers/{id}/members", get(handlers::list_members))
-        .route("/servers/{id}/members/{userId}", put(handlers::update_member_role))
+        .route(
+            "/servers/{id}/members/{userId}",
+            put(handlers::update_member_role),
+        )
         // Channels
-        .route("/servers/{serverId}/channels", post(handlers::create_channel))
+        .route(
+            "/servers/{serverId}/channels",
+            post(handlers::create_channel),
+        )
         .route("/servers/{serverId}/channels", get(handlers::list_channels))
         .route("/channels/{id}", get(handlers::get_channel))
         .route("/channels/{id}", put(handlers::update_channel))
         .route("/channels/{id}", delete(handlers::delete_channel))
         // Invitations
-        .route("/servers/{id}/invitations", post(handlers::create_invitation))
+        .route(
+            "/servers/{id}/invitations",
+            post(handlers::create_invitation),
+        )
         // Messages (HTTP)
-        .route("/channels/{id}/messages", post(handlers::create_message_http))
+        .route(
+            "/channels/{id}/messages",
+            post(handlers::create_message_http),
+        )
         .route("/channels/{id}/messages", get(handlers::list_messages))
         .route("/messages/{id}", delete(handlers::delete_message_http))
         // Middleware auth
-        .layer(axum::middleware::from_fn_with_state(state.clone(), crate::middleware::require_auth));
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::require_auth,
+        ));
 
     // CORS
     let cors = CorsLayer::new()

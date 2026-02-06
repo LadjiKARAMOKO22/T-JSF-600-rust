@@ -570,7 +570,9 @@ async fn test_send_message_no_auth_401() {
 
     // Try without token
     let res = client
-        .post(format!("{BASE}/channels/00000000-0000-0000-0000-000000000000/messages"))
+        .post(format!(
+            "{BASE}/channels/00000000-0000-0000-0000-000000000000/messages"
+        ))
         .json(&json!({"content": "unauthorized"}))
         .send()
         .await
@@ -650,7 +652,8 @@ async fn test_update_member_role() {
 #[tokio::test]
 async fn test_member_cannot_change_roles_403() {
     let client = Client::new();
-    let (token1, user1_id) = register_user(&client, "roleforbid_own", "roleforbid_own@example.com").await;
+    let (token1, user1_id) =
+        register_user(&client, "roleforbid_own", "roleforbid_own@example.com").await;
     let (token2, _) = register_user(&client, "roleforbid_mem", "roleforbid_mem@example.com").await;
 
     let res = client

@@ -21,11 +21,7 @@ pub async fn health() -> Json<serde_json::Value> {
 // ==================== HELPERS ====================
 
 /// Récupère le rôle d'un user dans un serveur
-async fn get_member_role(
-    pool: &sqlx::PgPool,
-    user_id: Uuid,
-    server_id: Uuid,
-) -> Option<String> {
+async fn get_member_role(pool: &sqlx::PgPool, user_id: Uuid, server_id: Uuid) -> Option<String> {
     sqlx::query_scalar::<_, String>(
         "SELECT role FROM server_members WHERE user_id = $1 AND server_id = $2",
     )
@@ -46,7 +42,9 @@ fn generate_invite_code() -> String {
     use rand::Rng;
     let mut rng = rand::thread_rng();
     let chars: Vec<char> = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".chars().collect();
-    (0..8).map(|_| chars[rng.gen_range(0..chars.len())]).collect()
+    (0..8)
+        .map(|_| chars[rng.gen_range(0..chars.len())])
+        .collect()
 }
 
 // ==================== SERVERS ====================
@@ -235,11 +233,13 @@ pub async fn join_server(
         }
 
         // Incrémenter le compteur d'utilisation
-        let _ = sqlx::query("UPDATE invitations SET uses = uses + 1 WHERE server_id = $1 AND code = $2")
-            .bind(server_id)
-            .bind(&payload.invite_code)
-            .execute(pool)
-            .await;
+        let _ = sqlx::query(
+            "UPDATE invitations SET uses = uses + 1 WHERE server_id = $1 AND code = $2",
+        )
+        .bind(server_id)
+        .bind(&payload.invite_code)
+        .execute(pool)
+        .await;
     }
 
     // Vérifier si déjà membre
@@ -268,26 +268,23 @@ pub async fn join_server_by_code(
     let pool = &state.db;
 
     // Chercher le serveur par son invite_code
-    let server = sqlx::query_as::<_, Server>(
-        "SELECT * FROM servers WHERE invite_code = $1",
-    )
-    .bind(&payload.invite_code)
-    .fetch_optional(pool)
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let server = sqlx::query_as::<_, Server>("SELECT * FROM servers WHERE invite_code = $1")
+        .bind(&payload.invite_code)
+        .fetch_optional(pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     // Si pas trouvé dans servers, chercher dans la table invitations
     let server = match server {
         Some(s) => s,
         None => {
-            let invitation = sqlx::query_as::<_, Invitation>(
-                "SELECT * FROM invitations WHERE code = $1",
-            )
-            .bind(&payload.invite_code)
-            .fetch_optional(pool)
-            .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-            .ok_or(StatusCode::NOT_FOUND)?;
+            let invitation =
+                sqlx::query_as::<_, Invitation>("SELECT * FROM invitations WHERE code = $1")
+                    .bind(&payload.invite_code)
+                    .fetch_optional(pool)
+                    .await
+                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+                    .ok_or(StatusCode::NOT_FOUND)?;
 
             // Incrémenter le compteur
             let _ = sqlx::query("UPDATE invitations SET uses = uses + 1 WHERE code = $1")
@@ -443,15 +440,13 @@ pub async fn update_member_role(
         return Err(StatusCode::FORBIDDEN);
     }
 
-    sqlx::query(
-        "UPDATE server_members SET role = $1 WHERE user_id = $2 AND server_id = $3",
-    )
-    .bind(new_role)
-    .bind(target_user_id)
-    .bind(server_id)
-    .execute(pool)
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    sqlx::query("UPDATE server_members SET role = $1 WHERE user_id = $2 AND server_id = $3")
+        .bind(new_role)
+        .bind(target_user_id)
+        .bind(server_id)
+        .execute(pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(Json(serde_json::json!({
         "message": "Role updated",
@@ -552,14 +547,13 @@ pub async fn update_channel(
 
     let new_name = payload.name.unwrap_or(channel.name);
 
-    let updated = sqlx::query_as::<_, Channel>(
-        "UPDATE channels SET name = $1 WHERE id = $2 RETURNING *",
-    )
-    .bind(&new_name)
-    .bind(id)
-    .fetch_one(&state.db)
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let updated =
+        sqlx::query_as::<_, Channel>("UPDATE channels SET name = $1 WHERE id = $2 RETURNING *")
+            .bind(&new_name)
+            .bind(id)
+            .fetch_one(&state.db)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(Json(updated))
 }
@@ -610,9 +604,9 @@ pub async fn create_invitation(
     }
 
     let code = generate_invite_code();
-    let expires_at = payload.expires_in_hours.map(|h| {
-        (chrono::Utc::now() + chrono::Duration::hours(h)).naive_utc()
-    });
+    let expires_at = payload
+        .expires_in_hours
+        .map(|h| (chrono::Utc::now() + chrono::Duration::hours(h)).naive_utc());
 
     let invitation = sqlx::query_as::<_, Invitation>(
         "INSERT INTO invitations (server_id, code, created_by, max_uses, expires_at)
@@ -643,14 +637,13 @@ pub async fn create_message_http(
     Json(payload): Json<CreateMessagePayload>,
 ) -> Result<(StatusCode, Json<serde_json::Value>), StatusCode> {
     // Récupérer le username
-    let user = sqlx::query_as::<_, UserPublic>(
-        "SELECT id, username, email FROM users WHERE id = $1",
-    )
-    .bind(user_id)
-    .fetch_optional(&state.db)
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    .ok_or(StatusCode::UNAUTHORIZED)?;
+    let user =
+        sqlx::query_as::<_, UserPublic>("SELECT id, username, email FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .ok_or(StatusCode::UNAUTHORIZED)?;
 
     let msg = mongo::create_message(
         &state.messages,
@@ -676,10 +669,13 @@ pub async fn create_message_http(
     });
     let _ = state.bus.send(ws_event.to_string());
 
-    Ok((StatusCode::CREATED, Json(serde_json::json!({
-        "id": msg.id.map(|id| id.to_hex()).unwrap_or_default(),
-        "message": "Message sent"
-    }))))
+    Ok((
+        StatusCode::CREATED,
+        Json(serde_json::json!({
+            "id": msg.id.map(|id| id.to_hex()).unwrap_or_default(),
+            "message": "Message sent"
+        })),
+    ))
 }
 
 /// GET /channels/:id/messages - Historique des messages
@@ -706,14 +702,12 @@ pub async fn delete_message_http(
 
     if !is_own_message {
         // Vérifier si admin/owner du serveur du channel
-        let channel = sqlx::query_as::<_, Channel>(
-            "SELECT * FROM channels WHERE id = $1",
-        )
-        .bind(Uuid::parse_str(&msg.channel_id).map_err(|_| StatusCode::BAD_REQUEST)?)
-        .fetch_optional(&state.db)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        let channel = sqlx::query_as::<_, Channel>("SELECT * FROM channels WHERE id = $1")
+            .bind(Uuid::parse_str(&msg.channel_id).map_err(|_| StatusCode::BAD_REQUEST)?)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .ok_or(StatusCode::NOT_FOUND)?;
 
         let role = get_member_role(&state.db, user_id, channel.server_id)
             .await

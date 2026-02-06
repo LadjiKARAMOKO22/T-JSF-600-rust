@@ -7,10 +7,8 @@ use std::env;
 use crate::models::Message;
 
 pub async fn init_mongo() -> Collection<Message> {
-    let uri = env::var("MONGODB_URI")
-        .unwrap_or_else(|_| "mongodb://localhost:27017".to_string());
-    let db_name = env::var("MONGODB_DATABASE")
-        .unwrap_or_else(|_| "rtc".to_string());
+    let uri = env::var("MONGODB_URI").unwrap_or_else(|_| "mongodb://localhost:27017".to_string());
+    let db_name = env::var("MONGODB_DATABASE").unwrap_or_else(|_| "rtc".to_string());
 
     let client = Client::with_uri_str(&uri)
         .await
@@ -69,10 +67,7 @@ pub async fn get_messages_by_channel(
 }
 
 /// SOFT DELETE un message
-pub async fn delete_message(
-    collection: &Collection<Message>,
-    message_id: &str,
-) -> bool {
+pub async fn delete_message(collection: &Collection<Message>, message_id: &str) -> bool {
     let object_id = match mongodb::bson::oid::ObjectId::parse_str(message_id) {
         Ok(id) => id,
         Err(_) => return false,

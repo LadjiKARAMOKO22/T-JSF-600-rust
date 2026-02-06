@@ -195,17 +195,15 @@ async fn find_user_for_login(
 }
 
 pub async fn get_user_public(pool: &PgPool, user_id: Uuid) -> Result<UserPublic, AuthError> {
-    sqlx::query_as::<_, UserPublic>(
-        "SELECT id, username, email FROM public.users WHERE id = $1",
-    )
-    .bind(user_id)
-    .fetch_optional(pool)
-    .await
-    .map_err(|e| {
-        eprintln!("❌ get_user_public SQL error: {e:?}");
-        AuthError::Internal
-    })?
-    .ok_or(AuthError::Unauthorized)
+    sqlx::query_as::<_, UserPublic>("SELECT id, username, email FROM public.users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| {
+            eprintln!("❌ get_user_public SQL error: {e:?}");
+            AuthError::Internal
+        })?
+        .ok_or(AuthError::Unauthorized)
 }
 
 // ==================== Handlers ====================
